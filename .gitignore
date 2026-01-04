@@ -1,0 +1,12 @@
+# virtualenv
+venv/
+
+# env
+.env
+
+# python
+__pycache__/
+*.pyc
+
+# database
+*.db
