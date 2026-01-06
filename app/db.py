@@ -56,17 +56,47 @@ def add_income(user_id, amount, category=""):
         )
 
 
-def sum_table(table, user_id, days):
+def sum_table(table, user_id, date_from, date_to):
     query = f"""
         SELECT SUM(amount)
         FROM {table}
         WHERE user_id = ?
-          AND date >= date('now', ?)
+          AND date BETWEEN ? AND ?
     """
     with get_conn() as conn:
-        cur = conn.execute(query, (user_id, f"-{days} day"))
-        res = cur.fetchone()[0]
-        return res or 0
+        cur = conn.execute(query, (user_id, date_from, date_to))
+        return cur.fetchone()[0] or 0
 
 
+def reset_user_data(user_id: int):
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
 
+    cursor.execute("DELETE FROM incomes WHERE user_id = ?", (user_id,))
+    cursor.execute("DELETE FROM expenses WHERE user_id = ?", (user_id,))
+
+    conn.commit()
+    conn.close()
+
+def get_last_operation(user_id):
+    query = """
+    SELECT id, amount, category, date, 'expense' as type
+    FROM expenses
+    WHERE user_id = ?
+    UNION ALL
+    SELECT id, amount, category, date, 'income' as type
+    FROM incomes
+    WHERE user_id = ?
+    ORDER BY date DESC
+    LIMIT 1
+    """
+    with get_conn() as conn:
+        cur = conn.execute(query, (user_id, user_id))
+        return cur.fetchone()
+
+def delete_operation(op_type, op_id):
+    table = "expenses" if op_type == "expense" else "incomes"
+    with get_conn() as conn:
+        conn.execute(f"DELETE FROM {table} WHERE id = ?", (op_id,))
+        conn.commit()
+    return True
